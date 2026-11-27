@@ -13,8 +13,8 @@
     h1{font-size:22px;margin:0 0 6px}
     p{margin:0 0 14px;color:var(--mut);font-size:15px}
     label{display:block;text-align:left;font-size:14px;color:var(--mut);margin-top:10px}
-    input{width:100%;font:inherit;padding:12px;border:2px solid #cfd6e4;border-radius:12px;margin-top:4px}
-    button{width:100%;font:inherit;font-weight:700;padding:14px 16px;border:0;border-radius:14px;background:var(--blue);color:#fff;margin-top:12px;cursor:pointer}
+    input,select{width:100%;font:inherit;padding:12px;border:2px solid #cfd6e4;border-radius:12px;margin-top:4px;background:#fff}
+    button{width:100%;font:inherit;font-weight:700;padding:14px 16px;border:0;border-radius:14px;background:var(--blue);color:#fff;margin-top:14px;cursor:pointer}
     button:disabled{opacity:.5;cursor:not-allowed}
     button.p1{background:var(--red);text-align:left}
     button.p2{background:var(--orange);text-align:left}
@@ -36,10 +36,12 @@
 </head>
 <body>
 <main>
-  <!-- ขั้น 1: กรอกเลขโต๊ะและเลขที่ -->
+  <!-- ขั้น 1: เลือกห้อง + กรอกเลขโต๊ะและเลขที่ -->
   <section id="v-login">
     <h1>LabQueue นักเรียน</h1>
-    <p>ดูเลขโต๊ะจากป้ายที่ติดขอบจอ (<span id="roomTag"></span>)</p>
+    <p>เลือกห้องเรียนและกรอกข้อมูลตามป้ายหน้าจอ</p>
+    <label for="r">ห้องเรียน</label>
+    <select id="r"></select>
     <label for="t">เลขโต๊ะ (1–40)</label>
     <input id="t" type="number" inputmode="numeric" min="1" max="40" step="1" placeholder="เช่น 12">
     <label for="n">เลขที่นักเรียน</label>
@@ -49,7 +51,7 @@
 
   <!-- ขั้น 2: เลือกระดับปัญหา -->
   <section id="v-idle" class="hide">
-    <div class="bar"><b id="who"></b><a href="#" id="out">เปลี่ยนโต๊ะ</a></div>
+    <div class="bar"><b id="who"></b><a href="#" id="out">เปลี่ยนห้อง/โต๊ะ</a></div>
     <p>เลือกเรื่องที่ต้องการเรียกครู (ไม่ต้องยกมือ)</p>
     <button class="p1" onclick="openSub(1)">
       🔴 ด่วน: คอมพิวเตอร์เสีย / โปรแกรมค้าง
@@ -103,9 +105,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-  $('roomTag').textContent = 'ห้อง ' + ROOM;
+  $('r').innerHTML = ROOMS.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+
   let me = JSON.parse(sessionStorage.getItem('lq_me') || 'null');
   let tRef = null, ticket = null, started = false, busy = false;
+  const R = p => db.ref('rooms/' + me.r + '/' + p);
 
   const show = v => ['login','idle','sub','wait','help'].forEach(k => $('v-' + k).classList.toggle('hide', k !== v));
   const SUB_OPTIONS = {
@@ -118,11 +122,12 @@
   if (!me) show('login');
 
   $('go').onclick = () => {
+    const r = $('r').value;
     const t = Number($('t').value), n = Number($('n').value);
-    if (!Number.isInteger(t) || t < 1 || t > 40 || !Number.isInteger(n) || n < 1 || n > 60) {
-      return $('err').textContent = 'กรุณากรอกเลขโต๊ะ (1–40) และเลขที่ (1–60) เป็นจำนวนเต็มเท่านั้น';
+    if (!r || !Number.isInteger(t) || t < 1 || t > 40 || !Number.isInteger(n) || n < 1 || n > 60) {
+      return $('err').textContent = 'กรุณาเลือกห้อง และกรอกเลขโต๊ะ (1–40) เลขที่ (1–60) ให้ถูกต้อง';
     }
-    me = { t, n };
+    me = { r, t, n };
     sessionStorage.setItem('lq_me', JSON.stringify(me));
     $('err').textContent = auth.currentUser ? '' : 'กำลังเชื่อมต่อระบบ...';
     if (auth.currentUser) start();
@@ -131,7 +136,7 @@
   function start() {
     if (started) return;
     started = true;
-    $('who').textContent = 'โต๊ะ ' + me.t + ' · เลขที่ ' + me.n;
+    $('who').textContent = `${roomLabel(me.r)} · โต๊ะ ${me.t} · เลขที่ ${me.n}`;
 
     db.ref('.info/connected').on('value', s => {
       if (!s.val()) return;
@@ -209,7 +214,7 @@
 
   $('out').onclick = e => {
     e.preventDefault();
-    if (ticket) return alert('กรุณายกเลิกคิวก่อนเปลี่ยนโต๊ะ');
+    if (ticket) return alert('กรุณายกเลิกคิวก่อนเปลี่ยนห้องหรือโต๊ะ');
     sessionStorage.removeItem('lq_me');
     location.reload();
   };
