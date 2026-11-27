@@ -12,6 +12,7 @@
     .hide{display:none!important}.err{color:var(--red);font-size:14px}
     #login{max-width:360px;margin:12vh auto;padding:26px;background:#fff;border:2px solid var(--ink);border-radius:16px}
     input{font:inherit;padding:10px 12px;border-radius:10px;border:2px solid #cfd6e4;width:100%;margin-top:8px}
+    select.room-pick{font:inherit;font-weight:700;padding:6px 12px;border-radius:10px;border:2px solid var(--blue);color:var(--blue);background:#eff6ff;cursor:pointer}
     button{font:inherit;padding:9px 13px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:700;cursor:pointer}
     button.sec{background:#e2e8f0;color:var(--ink)}
     button.on{background:#16a34a;color:#fff}
@@ -19,7 +20,7 @@
     button.danger{background:#b91c1c;color:#fff}
 
     header{background:#fff;border-bottom:2px solid #dbe2ef;padding:12px 18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
-    .brand{font-size:18px;font-weight:700}
+    .brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .sub{font-size:13px;color:var(--mut)}
     .tools{display:flex;flex-wrap:wrap;gap:8px}
 
@@ -28,7 +29,7 @@
     #appBody{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:16px;padding:16px;max-width:1440px;margin:0 auto}
     @media(max-width:900px){#appBody{grid-template-columns:1fr}}
     .panel{background:#fff;border:1px solid #dbe2ef;border-radius:14px;padding:16px}
-    h2{margin:0 0 10px;font-size:17px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+    h2{margin:0 0 10px;font-size:17px}
 
     #grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
     @media(max-width:560px){#grid{grid-template-columns:repeat(5,1fr)}}
@@ -63,7 +64,7 @@
 
 <section id="login">
   <h2 style="margin-bottom:4px">LabQueue – ครูผู้สอน</h2>
-  <p class="sub" style="margin:0 0 12px">เข้าสู่ระบบสำหรับห้อง <b id="loginRoom"></b></p>
+  <p class="sub" style="margin:0 0 12px">เข้าสู่ระบบจัดการห้องปฏิบัติการ</p>
   <input id="em" type="email" placeholder="อีเมลครู" autocomplete="username">
   <input id="pw" type="password" placeholder="รหัสผ่าน" autocomplete="current-password">
   <button id="in" style="width:100%;margin-top:12px">เข้าสู่ระบบ</button>
@@ -73,13 +74,17 @@
 <div id="app" class="hide">
   <header>
     <div>
-      <div class="brand">LabQueue ครูผู้สอน — ห้อง <span id="headRoom"></span></div>
-      <div class="sub" id="summary">รอคิว 0 โต๊ะ</div>
+      <div class="brand">
+        <span>LabQueue ครูผู้สอน — ห้อง</span>
+        <select id="roomSelect" class="room-pick" onchange="switchRoom(this.value)"></select>
+      </div>
+      <div class="sub" id="summary" style="margin-top:3px">รอคิว 0 โต๊ะ</div>
     </div>
     <div class="tools">
       <button id="soundBtn" class="sec" onclick="toggleSound()">🔇 เสียงเตือน: ปิด</button>
       <button onclick="exportCSV()">📥 Export CSV</button>
       <button class="sec" onclick="clearPresence()">🧹 ล้างสถานะหลุด</button>
+      <button class="sec" onclick="clearLog()">🗑️ ล้างประวัติ</button>
       <button class="danger" onclick="logout()">ออกจากระบบ</button>
     </div>
   </header>
@@ -123,10 +128,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-  $('loginRoom').textContent = ROOM;
-  $('headRoom').textContent = ROOM;
+  let currentRoom = localStorage.getItem('lq_teacher_room') || ROOMS[0].id;
+  $('roomSelect').innerHTML = ROOMS.map(x => `<option value="${x.id}" ${x.id === currentRoom ? 'selected' : ''}>${x.name}</option>`).join('');
+  const R = p => db.ref('rooms/' + currentRoom + '/' + p);
 
-  let T = {}, P = {}, L = [], started = false, firstLoad = true;
+  let currentUser = null, T = {}, P = {}, L = [], started = false, firstLoad = true;
   let knownKeys = new Set(), soundOn = false, audioCtx = null, timerId = null;
 
   function doLogin() {
@@ -142,15 +148,26 @@
 
   auth.onAuthStateChanged(u => {
     if (u && !u.isAnonymous) {
+      currentUser = u;
       $('login').classList.add('hide');
       $('app').classList.remove('hide');
       init(u);
     } else {
+      currentUser = null;
       stopListeners();
       $('app').classList.add('hide');
       $('login').classList.remove('hide');
     }
   });
+
+  function switchRoom(newRoom) {
+    stopListeners();
+    currentRoom = newRoom;
+    localStorage.setItem('lq_teacher_room', newRoom);
+    T = {}; P = {}; L = [];
+    draw(); drawLog();
+    if (currentUser) init(currentUser);
+  }
 
   function stopListeners() {
     if (!started) return;
@@ -244,7 +261,6 @@
     const c3 = all.filter(x => x.priority === 3).length;
     $('summary').textContent = `กำลังรอ/ช่วย ${all.length} โต๊ะ (🔴 ด่วน ${c1} | 🟠 ปกติ ${c2} | 🔵 รอตรวจ ${c3})`;
 
-    // แจ้งเตือนปัญหาซ้ำ >= 4 โต๊ะ
     const counts = {};
     all.forEach(x => { if (x.priority !== 3 && x.issue) counts[x.issue] = (counts[x.issue] || 0) + 1; });
     const hot = Object.entries(counts).find(([, n]) => n >= 4);
@@ -255,7 +271,6 @@
       $('alertBar').classList.add('hide');
     }
 
-    // วาดผังโต๊ะ 1-40
     let g = '';
     for (let i = 1; i <= 40; i++) {
       const t = T[i], p = P[i];
@@ -271,7 +286,6 @@
     }
     $('grid').innerHTML = g;
 
-    // วาดรายการคิว (คำนวณเวลาทันทีไม่กะพริบ)
     const rows = [...all.filter(x => x.status === 'helping'), ...waiting()];
     $('q').innerHTML = rows.map(x => {
       const w = x.status === 'waiting';
@@ -314,7 +328,6 @@
   }
 
   function take(t) {
-    // ใช้ transaction กันชนกันกรณีเด็กกดยกเลิกเสี้ยววินาทีเดียวกัน
     R('tickets/' + t).transaction(cur => {
       if (!cur || cur.status !== 'waiting') return;
       cur.status = 'helping';
@@ -341,22 +354,27 @@
       doneAt: TS, downgraded: !!x.downgraded
     };
     u['tickets/' + t] = null;
-    db.ref('rooms/' + ROOM).update(u);
+    db.ref('rooms/' + currentRoom).update(u);
   }
 
   function clearPresence() {
     if (confirm('ล้างสถานะโต๊ะสีเทา (หลุดการเชื่อมต่อ) ของห้องนี้ใช่ไหม?')) R('presence').remove();
   }
 
+  function clearLog() {
+    if (confirm('ยืนยันลบประวัติทั้งหมดของห้องนี้? (แนะนำให้ Export CSV เก็บไว้ก่อน)')) R('log').remove();
+  }
+
   function exportCSV() {
     if (!L.length) return alert('ยังไม่มีประวัติในห้องนี้ให้ส่งออกครับ');
+    const rName = roomLabel(currentRoom);
     const head = ['ห้อง','เวลาแจ้ง','โต๊ะ','เลขที่','ระดับ','รายละเอียด','ถูกลดระดับ','สถานะ','เวลารอ(วินาที)','เวลาช่วย(วินาที)'];
     const rows = L.map(h => {
       const waitEnd = Number(h.helpingAt || h.doneAt || h.createdAt);
       const waitSec = Math.max(0, Math.floor((waitEnd - Number(h.createdAt)) / 1000));
       const helpSec = h.helpingAt ? Math.max(0, Math.floor((Number(h.doneAt) - Number(h.helpingAt)) / 1000)) : 0;
       return [
-        ROOM, fmtClock(h.createdAt), h.table, h.studentNo, prioName(h.priority),
+        rName, fmtClock(h.createdAt), h.table, h.studentNo, prioName(h.priority),
         `"${String(h.issue || '').replace(/"/g, '""')}"`, h.downgraded ? 'ใช่' : 'ไม่',
         h.status === 'done' ? 'เสร็จสิ้น' : 'ยกเลิกเอง', waitSec, helpSec
       ].join(',');
@@ -365,7 +383,7 @@
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `LabQueue_${ROOM}_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download = `LabQueue_${currentRoom}_${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
