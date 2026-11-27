@@ -9,14 +9,24 @@ const firebaseConfig = {
   measurementId: "G-PLX73TLE2X"
 };
 
-const ROOM = (new URLSearchParams(location.search).get('room') || 'm1-1').replace(/[.#$\[\]\/]/g, '');
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const auth = firebase.auth();
 const TS = firebase.database.ServerValue.TIMESTAMP;
-const R = p => db.ref('rooms/' + ROOM + '/' + p);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+// รายชื่อห้องเรียน (เพิ่ม-ลดห้องตรงนี้ได้เลย)
+const ROOMS = [
+  { id: 'm1-1', name: 'ม.1/1' },
+  { id: 'm1-2', name: 'ม.1/2' },
+  { id: 'm1-3', name: 'ม.1/3' },
+  { id: 'm1-4', name: 'ม.1/4' },
+  { id: 'm1-5', name: 'ม.1/5' },
+  { id: 'm1-6', name: 'ม.1/6' },
+  { id: 'm1-7', name: 'ม.1/7' }
+];
+const roomLabel = id => (ROOMS.find(r => r.id === id) || { name: id }).name;
 
 let off = 0;
 db.ref('.info/serverTimeOffset').on('value', s => off = s.val() || 0);
