@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LabQueue – ครู</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--ink:#14213d;--mut:#5b6578;--paper:#f3f6fb;--blue:#2563eb;--orange:#ea580c;--red:#dc2626;--teal:#0f9d8a;--grey:#94a3b8}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.4 "Noto Sans Thai",Tahoma,sans-serif}
+    .hide{display:none!important}.err{color:var(--red);font-size:14px}
+    #login{max-width:360px;margin:12vh auto;padding:26px;background:#fff;border:2px solid var(--ink);border-radius:16px}
+    input{font:inherit;padding:10px 12px;border-radius:10px;border:2px solid #cfd6e4;width:100%;margin-top:8px}
+    button{font:inherit;padding:9px 13px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:700;cursor:pointer}
+    button.sec{background:#e2e8f0;color:var(--ink)}
+    button.on{background:#16a34a;color:#fff}
+    button.warn{background:#f59e0b;color:#fff}
+    button.danger{background:#b91c1c;color:#fff}
+
+    header{background:#fff;border-bottom:2px solid #dbe2ef;padding:12px 18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+    .brand{font-size:18px;font-weight:700}
+    .sub{font-size:13px;color:var(--mut)}
+    .tools{display:flex;flex-wrap:wrap;gap:8px}
+
+    #alertBar{background:#fee2e2;color:#991b1b;border-bottom:2px solid #ef4444;padding:10px 18px;font-weight:700;text-align:center}
+
+    #appBody{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:16px;padding:16px;max-width:1440px;margin:0 auto}
+    @media(max-width:900px){#appBody{grid-template-columns:1fr}}
+    .panel{background:#fff;border:1px solid #dbe2ef;border-radius:14px;padding:16px}
+    h2{margin:0 0 10px;font-size:17px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+
+    #grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+    @media(max-width:560px){#grid{grid-template-columns:repeat(5,1fr)}}
+    .d{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;border:2px solid #dbe2ef;position:relative;padding:2px;text-align:center}
+    .d b{font-size:18px;line-height:1.1}.d small{font-size:11px;line-height:1.1}
+    .d.p1{background:var(--red);color:#fff;border-color:var(--red)}
+    .d.p2{background:var(--orange);color:#fff;border-color:var(--orange)}
+    .d.p3{background:var(--blue);color:#fff;border-color:var(--blue)}
+    .d.helping{background:var(--teal)!important;color:#fff!important;border-color:var(--teal)!important}
+    .d.off{background:var(--grey);color:#fff;border-color:var(--grey)}
+    .dot-off{position:absolute;top:3px;right:4px;font-size:10px}
+    .key{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mut);margin-top:10px}
+
+    ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:540px;overflow-y:auto}
+    li{display:flex;align-items:center;gap:8px;background:#f8fafc;border-radius:12px;padding:10px 12px;border-left:6px solid var(--orange)}
+    li.p1{border-left-color:var(--red)}
+    li.p2{border-left-color:var(--orange)}
+    li.p3{border-left-color:var(--blue)}
+    li.helping{border-left-color:var(--teal);background:#ecfdf5}
+    li>div{flex:1;min-width:0}
+    .q-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    li button{padding:7px 10px;font-size:13px}
+    li.empty{border:0;color:var(--mut);justify-content:center;padding:30px}
+
+    .hist-wrap{padding:0 16px 24px;max-width:1440px;margin:0 auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e2e8f0}
+    th{background:#f8fafc;color:var(--mut)}
+  </style>
+</head>
+<body>
+
+<section id="login">
+  <h2 style="margin-bottom:4px">LabQueue – ครูผู้สอน</h2>
+  <p class="sub" style="margin:0 0 12px">เข้าสู่ระบบสำหรับห้อง <b id="loginRoom"></b></p>
+  <input id="em" type="email" placeholder="อีเมลครู" autocomplete="username">
+  <input id="pw" type="password" placeholder="รหัสผ่าน" autocomplete="current-password">
+  <button id="in" style="width:100%;margin-top:12px">เข้าสู่ระบบ</button>
+  <p class="err" id="e1"></p>
+</section>
+
+<div id="app" class="hide">
+  <header>
+    <div>
+      <div class="brand">LabQueue ครูผู้สอน — ห้อง <span id="headRoom"></span></div>
+      <div class="sub" id="summary">รอคิว 0 โต๊ะ</div>
+    </div>
+    <div class="tools">
+      <button id="soundBtn" class="sec" onclick="toggleSound()">🔇 เสียงเตือน: ปิด</button>
+      <button onclick="exportCSV()">📥 Export CSV</button>
+      <button class="sec" onclick="clearPresence()">🧹 ล้างสถานะหลุด</button>
+      <button class="danger" onclick="logout()">ออกจากระบบ</button>
+    </div>
+  </header>
+
+  <div id="alertBar" class="hide"></div>
+
+  <div id="appBody">
+    <section class="panel">
+      <h2>ผังโต๊ะปฏิบัติการ (1–40)</h2>
+      <div id="grid"></div>
+      <div class="key">
+        <span>🟥 ด่วน</span><span>🟧 ปกติ</span><span>🟦 รอตรวจ</span>
+        <span>🟩 กำลังช่วย</span><span>⬜ ว่าง</span><span>⬛ หลุดการเชื่อมต่อ</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>คิวช่วยเหลือ (Priority Queue)</h2>
+      <ul id="q"></ul>
+      <p class="err" id="e2"></p>
+    </section>
+  </div>
+
+  <div class="hist-wrap">
+    <section class="panel">
+      <h2>ประวัติในคาบนี้ (<span id="logCount">0</span> รายการ)</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>เวลาแจ้ง</th><th>โต๊ะ</th><th>เลขที่</th><th>ระดับ</th><th>รายละเอียด</th><th>สถานะ</th><th>เวลารอ</th><th>เวลาช่วย</th></tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+  $('loginRoom').textContent = ROOM;
+  $('headRoom').textContent = ROOM;
+
+  let T = {}, P = {}, L = [], started = false, firstLoad = true;
+  let knownKeys = new Set(), soundOn = false, audioCtx = null, timerId = null;
+
+  function doLogin() {
+    $('e1').textContent = '';
+    auth.signInWithEmailAndPassword($('em').value.trim(), $('pw').value).catch(e => {
+      $('e1').textContent = e.code === 'auth/network-request-failed'
+        ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้'
+        : 'อีเมลหรือรหัสผ่านไม่ถูกต้อง (' + e.code + ')';
+    });
+  }
+  $('in').onclick = doLogin;
+  ['em','pw'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); }));
+
+  auth.onAuthStateChanged(u => {
+    if (u && !u.isAnonymous) {
+      $('login').classList.add('hide');
+      $('app').classList.remove('hide');
+      init(u);
+    } else {
+      stopListeners();
+      $('app').classList.add('hide');
+      $('login').classList.remove('hide');
+    }
+  });
+
+  function stopListeners() {
+    if (!started) return;
+    R('tickets').off(); R('presence').off(); R('log').off();
+    clearInterval(timerId);
+    started = false; firstLoad = true; knownKeys.clear();
+  }
+
+  function logout() { auth.signOut(); }
+
+  function init(u) {
+    if (started) return;
+    started = true;
+    $('e2').textContent = '';
+
+    R('tickets').on('value', s => {
+      T = s.val() || {};
+      checkNewBeep();
+      rank();
+      draw();
+    }, () => {
+      $('e2').textContent = 'ยังไม่มีสิทธิ์ครู: ไปเพิ่ม teachers/' + u.uid + ' = true ใน Realtime Database';
+    });
+
+    R('presence').on('value', s => { P = s.val() || {}; draw(); });
+
+    R('log').limitToLast(100).on('value', s => {
+      const val = s.val() || {};
+      L = Object.values(val).sort((a, b) => Number(b.doneAt || 0) - Number(a.doneAt || 0));
+      drawLog();
+    });
+
+    timerId = setInterval(() => {
+      document.querySelectorAll('[data-s]').forEach(el => {
+        el.textContent = fmt(Date.now() + off - Number(el.dataset.s));
+      });
+    }, 1000);
+  }
+
+  function toggleSound() {
+    soundOn = !soundOn;
+    const btn = $('soundBtn');
+    if (soundOn) {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      btn.textContent = '🔊 เสียงเตือน: เปิด';
+      btn.className = 'on';
+      beep();
+    } else {
+      btn.textContent = '🔇 เสียงเตือน: ปิด';
+      btn.className = 'sec';
+    }
+  }
+
+  function beep() {
+    if (!soundOn || !audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.22);
+  }
+
+  function checkNewBeep() {
+    let hasNew = false;
+    Object.values(T).forEach(x => {
+      const k = x.table + '_' + x.createdAt;
+      if (!knownKeys.has(k)) {
+        knownKeys.add(k);
+        if (!firstLoad && x.status === 'waiting') hasNew = true;
+      }
+    });
+    firstLoad = false;
+    if (hasNew) beep();
+  }
+
+  const waiting = () => Object.values(T)
+    .filter(x => x && x.status === 'waiting')
+    .sort((a, b) => Number(a.priority) - Number(b.priority) || Number(a.createdAt) - Number(b.createdAt));
+
+  function rank() {
+    const u = {};
+    waiting().forEach((x, i) => { if (x.pos !== i + 1) u[x.table + '/pos'] = i + 1; });
+    if (Object.keys(u).length) R('tickets').update(u).catch(() => {});
+  }
+
+  function draw() {
+    const all = Object.values(T).filter(Boolean);
+    const c1 = all.filter(x => x.priority === 1).length;
+    const c2 = all.filter(x => x.priority === 2).length;
+    const c3 = all.filter(x => x.priority === 3).length;
+    $('summary').textContent = `กำลังรอ/ช่วย ${all.length} โต๊ะ (🔴 ด่วน ${c1} | 🟠 ปกติ ${c2} | 🔵 รอตรวจ ${c3})`;
+
+    // แจ้งเตือนปัญหาซ้ำ >= 4 โต๊ะ
+    const counts = {};
+    all.forEach(x => { if (x.priority !== 3 && x.issue) counts[x.issue] = (counts[x.issue] || 0) + 1; });
+    const hot = Object.entries(counts).find(([, n]) => n >= 4);
+    if (hot) {
+      $('alertBar').textContent = `⚠️ พบปัญหาซ้ำ: นักเรียนติดเรื่อง "${hot[0]}" พร้อมกัน ${hot[1]} โต๊ะ แนะนำให้อธิบายหน้าห้อง`;
+      $('alertBar').classList.remove('hide');
+    } else {
+      $('alertBar').classList.add('hide');
+    }
+
+    // วาดผังโต๊ะ 1-40
+    let g = '';
+    for (let i = 1; i <= 40; i++) {
+      const t = T[i], p = P[i];
+      const isOff = p && p.online === false;
+      let cls = 'idle', label = '';
+      if (t) {
+        cls = t.status === 'helping' ? 'helping' : ('p' + Number(t.priority));
+        label = t.status === 'helping' ? 'ช่วยอยู่' : ('#' + (t.pos || '–'));
+      } else if (isOff) {
+        cls = 'off'; label = 'หลุด';
+      }
+      g += `<div class="d ${cls}">${t && isOff ? '<span class="dot-off" title="หลุดการเชื่อมต่อ">⚠️</span>' : ''}<b>${i}</b><small>${esc(label)}</small></div>`;
+    }
+    $('grid').innerHTML = g;
+
+    // วาดรายการคิว (คำนวณเวลาทันทีไม่กะพริบ)
+    const rows = [...all.filter(x => x.status === 'helping'), ...waiting()];
+    $('q').innerHTML = rows.map(x => {
+      const w = x.status === 'waiting';
+      const ts = Number(w ? x.createdAt : (x.helpingAt || x.createdAt));
+      const elapsed = fmt(Date.now() + off - ts);
+      const cls = w ? ('p' + Number(x.priority)) : 'helping';
+      return `<li class="${cls}">
+        <div>
+          <b>โต๊ะ ${Number(x.table)}</b> · เลขที่ ${Number(x.studentNo)} <small>[${esc(prioName(x.priority))}]</small>
+          <div style="font-size:13px;margin:2px 0">${esc(x.issue)}</div>
+          <small style="color:var(--mut)">${w ? 'รอมา ' : 'ช่วยมา '}<span data-s="${ts}">${elapsed}</span> นาที</small>
+        </div>
+        <div class="q-act">
+          ${w && x.priority === 1 ? `<button class="warn" onclick="downgrade(${Number(x.table)})" title="ลดจากด่วนเป็นปกติ">ลดระดับ</button>` : ''}
+          <button onclick="${w ? 'take' : 'fin'}(${Number(x.table)})">${w ? 'รับงาน' : 'เสร็จสิ้น'}</button>
+          <button class="sec" onclick="del(${Number(x.table)})" aria-label="ลบคิว">✕</button>
+        </div>
+      </li>`;
+    }).join('') || '<li class="empty">ยังไม่มีคิวในขณะนี้</li>';
+  }
+
+  function drawLog() {
+    $('logCount').textContent = L.length;
+    $('logBody').innerHTML = L.map(h => {
+      const waitEnd = Number(h.helpingAt || h.doneAt || h.createdAt);
+      const waitMs = Math.max(0, waitEnd - Number(h.createdAt));
+      const helpMs = h.helpingAt ? Math.max(0, Number(h.doneAt) - Number(h.helpingAt)) : 0;
+      const st = h.status === 'done' ? '✅ เสร็จสิ้น' : '❌ ยกเลิกเอง';
+      return `<tr>
+        <td>${fmtClock(h.createdAt)}</td>
+        <td>โต๊ะ ${Number(h.table)}</td>
+        <td>${Number(h.studentNo)}</td>
+        <td>${esc(prioName(h.priority))}${h.downgraded ? ' (ถูกลด)' : ''}</td>
+        <td>${esc(h.issue)}</td>
+        <td>${st}</td>
+        <td>${fmt(waitMs)}</td>
+        <td>${fmt(helpMs)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function take(t) {
+    // ใช้ transaction กันชนกันกรณีเด็กกดยกเลิกเสี้ยววินาทีเดียวกัน
+    R('tickets/' + t).transaction(cur => {
+      if (!cur || cur.status !== 'waiting') return;
+      cur.status = 'helping';
+      cur.helpingAt = TS;
+      return cur;
+    });
+  }
+
+  function downgrade(t) {
+    R('tickets/' + t).update({ priority: 2, downgraded: true });
+  }
+
+  function del(t) {
+    if (confirm('ลบคิวโต๊ะ ' + t + ' (ไม่บันทึกลงประวัติ) ?')) R('tickets/' + t).remove();
+  }
+
+  function fin(t) {
+    const x = T[t]; if (!x) return;
+    const id = R('log').push().key, u = {};
+    u['log/' + id] = {
+      table: Number(x.table), studentNo: Number(x.studentNo), priority: Number(x.priority),
+      issue: x.issue || '', status: 'done', uid: x.uid || '',
+      createdAt: Number(x.createdAt), helpingAt: x.helpingAt ? Number(x.helpingAt) : TS,
+      doneAt: TS, downgraded: !!x.downgraded
+    };
+    u['tickets/' + t] = null;
+    db.ref('rooms/' + ROOM).update(u);
+  }
+
+  function clearPresence() {
+    if (confirm('ล้างสถานะโต๊ะสีเทา (หลุดการเชื่อมต่อ) ของห้องนี้ใช่ไหม?')) R('presence').remove();
+  }
+
+  function exportCSV() {
+    if (!L.length) return alert('ยังไม่มีประวัติในห้องนี้ให้ส่งออกครับ');
+    const head = ['ห้อง','เวลาแจ้ง','โต๊ะ','เลขที่','ระดับ','รายละเอียด','ถูกลดระดับ','สถานะ','เวลารอ(วินาที)','เวลาช่วย(วินาที)'];
+    const rows = L.map(h => {
+      const waitEnd = Number(h.helpingAt || h.doneAt || h.createdAt);
+      const waitSec = Math.max(0, Math.floor((waitEnd - Number(h.createdAt)) / 1000));
+      const helpSec = h.helpingAt ? Math.max(0, Math.floor((Number(h.doneAt) - Number(h.helpingAt)) / 1000)) : 0;
+      return [
+        ROOM, fmtClock(h.createdAt), h.table, h.studentNo, prioName(h.priority),
+        `"${String(h.issue || '').replace(/"/g, '""')}"`, h.downgraded ? 'ใช่' : 'ไม่',
+        h.status === 'done' ? 'เสร็จสิ้น' : 'ยกเลิกเอง', waitSec, helpSec
+      ].join(',');
+    });
+    const csv = '\uFEFF' + [head.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `LabQueue_${ROOM}_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+</script>
+</body>
+</html>
